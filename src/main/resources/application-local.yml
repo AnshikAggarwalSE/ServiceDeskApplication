@@ -1,0 +1,34 @@
+#Application server settings
+server:
+  address: 127.0.0.1
+  port: ${SERVER_PORT:8080} #use SERVER_PORT, or 8080 by default
+
+#configuration of local persistence
+spring:
+    application:
+      name: ServiceDeskApplication
+
+    datasource:
+      #Keep data in memory; And it normally disappears when the app stops (useful for test or temp experiments)
+      #url: jdbc:h2:mem:servicedesk ; where servicedesk is the name of db
+
+      #A File backed db(store it on disk); data remains after the app stops and restarts
+      url: jdbc:h2:file:./data/servicedesk
+      driver-class-name: org.h2.Driver
+      username: sa
+      password: ""
+
+    h2:
+      console:
+        enabled: true
+        path: /h2-console
+
+    jpa:
+      open-in-view: false
+      hibernate:
+        ddl-auto: validate
+
+    logging:
+      level:
+        root: INFO
+        "[org.hibernate.SQL]": DEBUG
