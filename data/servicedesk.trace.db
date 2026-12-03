@@ -1,0 +1,9 @@
+2026-12-02 12:07:12.786357+05:30 jdbc[14]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "FLYWAY_SCHEMA_HISTORY" not found (candidates are: "flyway_schema_history"); SQL statement:
+SELECT * FROM  flyway_schema_history [42103-252]
+2026-12-02 12:07:23.562207+05:30 jdbc[14]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "FLYWAY_SCHEMA_HISTORY" not found (candidates are: "flyway_schema_history"); SQL statement:
+SELECT * FROM  flyway_schema_history [42103-252]
+2026-12-02 12:07:46.307034+05:30 jdbc[14]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "FLYWAY_SCHEMA_HISTORY" not found (candidates are: "flyway_schema_history"); SQL statement:
+SELECT * FROM  FLYWAY_SCHEMA_HISTORY [42103-252]
