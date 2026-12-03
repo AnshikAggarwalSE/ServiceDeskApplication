@@ -1,4 +1,4 @@
-package com.devlabs.servicedesk.ticket;
+package com.devlabs.servicedesk.ticket.enums;
 
 public enum Priority {
     HIGH,

@@ -9,7 +9,7 @@ public class TicketEvent {
 
     private Ticket ticketId;
 
-    private String eventType;
+    private EventType eventType;
 
     private int slaCycle;
 
