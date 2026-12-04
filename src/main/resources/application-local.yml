@@ -32,3 +32,9 @@ spring:
       level:
         root: INFO
         "[org.hibernate.SQL]": DEBUG
+
+#    security:
+#      user:
+#        name: maya
+#        password: "Maya@210"
+#        roles: EMPLOYEE
