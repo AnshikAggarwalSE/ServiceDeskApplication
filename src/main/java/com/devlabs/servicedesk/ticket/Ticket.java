@@ -4,6 +4,7 @@ import com.devlabs.servicedesk.identity.UserAccount;
 import com.devlabs.servicedesk.ticket.enums.Priority;
 import com.devlabs.servicedesk.ticket.enums.TicketStatus;
 import jakarta.persistence.*;
+import lombok.Getter;
 
 import java.time.Instant;
 
@@ -12,12 +13,16 @@ import java.time.Instant;
 public class Ticket {
 
     //Since your @Id is on a field, JPA uses field access and can load fields without setters.
+    @Getter
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;    //101
 
     @Column(nullable = false, length = 120)
     private String title;   //"Laptop is hanging"
+
+    @Column(name = "title_normalized", nullable = false, length = 120)
+    private String titleNormalized;
 
     @Column(nullable = false, length = 2000)
     private String description; //"During multitasking and more than 6 tabs concurrently running, Laptop OS hangs for more than 2 minutes"
@@ -63,6 +68,7 @@ public class Ticket {
     //The parameterized constructor is for your application code to create a valid entity.
     public Ticket(String title, String description, Priority priority, UserAccount requester,Instant createdAt,Instant dueAt) {
         this.title = title;
+        this.titleNormalized = title.trim().toLowerCase(java.util.Locale.ROOT);
         this.description = description;
         this.priority = priority;
         this.status = TicketStatus.OPEN;
@@ -73,11 +79,7 @@ public class Ticket {
         this.slaCycle = 1;
     }
 
-    public long getId() {
-        return id;
-    }
-
-    public String getTitle() {
+   /* public String getTitle() {
         return title;
     }
 
@@ -124,4 +126,5 @@ public class Ticket {
     public int getSlaCycle() {
         return slaCycle;
     }
+    */
 }
