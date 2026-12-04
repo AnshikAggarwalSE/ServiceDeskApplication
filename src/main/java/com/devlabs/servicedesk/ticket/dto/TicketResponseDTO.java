@@ -12,6 +12,7 @@ public record TicketResponseDTO(
         Priority priority,
         TicketStatus status,
         Long requesterId,
+        String requesterName,
         Long assigneeId,
         Instant createdAt,
         Instant updatedAt,

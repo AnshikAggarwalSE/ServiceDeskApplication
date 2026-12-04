@@ -1,33 +1,127 @@
 package com.devlabs.servicedesk.ticket;
 
+import com.devlabs.servicedesk.identity.UserAccount;
 import com.devlabs.servicedesk.ticket.enums.Priority;
 import com.devlabs.servicedesk.ticket.enums.TicketStatus;
 import jakarta.persistence.*;
 
-import java.security.Timestamp;
+import java.time.Instant;
 
 @Entity
 @Table(name = "tickets")
 public class Ticket {
 
+    //Since your @Id is on a field, JPA uses field access and can load fields without setters.
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;    //101
 
-    @Column(name= "title")
+    @Column(nullable = false, length = 120)
     private String title;   //"Laptop is hanging"
 
-    @Column(name = "description")
+    @Column(nullable = false, length = 2000)
     private String description; //"During multitasking and more than 6 tabs concurrently running, Laptop OS hangs for more than 2 minutes"
-    private Priority priority;  //HIGH--->ENUM
-    private TicketStatus status;  //OPEN
-    private Long requesterId;  //Maya (user_accounts.id = 11)   //It is foreign key
-    private Long assigneeId;    //null    //It is foreign key and can be null nullable
-    private Timestamp createdAt;
-    private Timestamp updatedAt;
-    private Timestamp dueAt;
-    private Timestamp resolvedAt; //It can be nullable
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Priority priority;//HIGH--->ENUM
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TicketStatus status; //OPEN
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "requester_id",nullable = false)
+    private UserAccount requester;  //Maya (user_accounts.id = 11)   //It is foreign key and not nullable
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id")
+    private UserAccount assignee;    //null    //It is foreign key and can be null nullable
+
+    @Column(name ="created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @Column(name ="due_at", nullable = false)
+    private Instant dueAt;
+
+    @Column(name = "resolved_at")
+    private Instant resolvedAt; //It can be nullable
+
+    @Column(name = "resolution_note", length = 500)
     private String resolutionNote; //It can also be nullable
     //@Min(1)
+
+    @Column(name = "sla_cycle", nullable = false)
     private int slaCycle;   //1     //it will always start with 1
+
+   // The no-argument constructor is needed so Hibernate/JPA can create an entity when it reads a database row. It uses reflection to instantiate the class, then fills in its fields.
+    protected Ticket(){} //Public would work too; protected is commonly used to discourage application code from creating an empty, incomplete entity.
+
+    //The parameterized constructor is for your application code to create a valid entity.
+    public Ticket(String title, String description, Priority priority, UserAccount requester,Instant createdAt,Instant dueAt) {
+        this.title = title;
+        this.description = description;
+        this.priority = priority;
+        this.status = TicketStatus.OPEN;
+        this.requester = requester;
+        this.createdAt = createdAt;
+        this.updatedAt = createdAt;
+        this.dueAt = dueAt;
+        this.slaCycle = 1;
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public Priority getPriority() {
+        return priority;
+    }
+
+    public TicketStatus getStatus() {
+        return status;
+    }
+
+    public UserAccount getRequester() {
+        return requester;
+    }
+
+    public UserAccount getAssignee() {
+        return assignee;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public Instant getDueAt() {
+        return dueAt;
+    }
+
+    public Instant getResolvedAt() {
+        return resolvedAt;
+    }
+
+    public String getResolutionNote() {
+        return resolutionNote;
+    }
+
+    public int getSlaCycle() {
+        return slaCycle;
+    }
 }
