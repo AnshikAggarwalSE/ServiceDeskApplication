@@ -44,6 +44,25 @@ public class TicketServiceImpl implements TicketService {
         // We need this account to set the ticket's requester (requester_id).
         UserAccount requester = findEmployee(username);
 
+        //Extra validation---removing duplicates
+        String normalizedTitle = ticketRequestDTO.title()
+                .trim()
+                .toLowerCase(java.util.Locale.ROOT);
+
+        boolean duplicate = ticketRepository
+                .existsByRequester_UserNameAndTitleNormalizedAndPriority(
+                        username,
+                        normalizedTitle,
+                        ticketRequestDTO.priority()
+                );
+
+        if (duplicate) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "You already have a ticket with this title and priority"
+            );
+        }
+
         // 2. Capture the creation time once, so the ticket and its event share it.
         Instant now = Instant.now();
 
