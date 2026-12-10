@@ -1,4 +1,4 @@
-package com.devlabs.servicedesk.ticket;
+package com.devlabs.servicedesk.ticket.service;
 
 
 import com.devlabs.servicedesk.history.EventType;
@@ -7,6 +7,8 @@ import com.devlabs.servicedesk.history.TicketEventRepository;
 import com.devlabs.servicedesk.identity.Role;
 import com.devlabs.servicedesk.identity.UserAccount;
 import com.devlabs.servicedesk.identity.UserAccountRepository;
+import com.devlabs.servicedesk.ticket.Ticket;
+import com.devlabs.servicedesk.ticket.TicketRepository;
 import com.devlabs.servicedesk.ticket.dto.TicketRequestDTO;
 import com.devlabs.servicedesk.ticket.dto.TicketResponseDTO;
 import com.devlabs.servicedesk.ticket.enums.Priority;
@@ -49,8 +51,7 @@ public class TicketServiceImpl implements TicketService {
                 .trim()
                 .toLowerCase(java.util.Locale.ROOT);
 
-        boolean duplicate = ticketRepository
-                .existsByRequester_UserNameAndTitleNormalizedAndPriority(
+        boolean duplicate = ticketRepository.existsByRequester_UserNameAndTitleNormalizedAndPriority(
                         username,
                         normalizedTitle,
                         ticketRequestDTO.priority()
@@ -162,6 +163,7 @@ public class TicketServiceImpl implements TicketService {
                 ticket.getRequester().getId(),
                 ticket.getRequester().getDisplayName(),
                 ticket.getAssignee() == null ? null : ticket.getAssignee().getId(),
+                ticket.getAssignee() == null ? null : ticket.getAssignee().getDisplayName(),
                 ticket.getCreatedAt(),
                 ticket.getUpdatedAt(),
                 ticket.getDueAt(),

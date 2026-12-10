@@ -14,6 +14,7 @@ public record TicketResponseDTO(
         Long requesterId,
         String requesterName,
         Long assigneeId,
+        String assigneeName,
         Instant createdAt,
         Instant updatedAt,
         Instant dueAt,
