@@ -7,13 +7,14 @@ import jakarta.persistence.*;
 import lombok.Getter;
 
 import java.time.Instant;
+import java.util.Locale;
 
+@Getter
 @Entity
 @Table(name = "tickets")
 public class Ticket {
 
     //Since your @Id is on a field, JPA uses field access and can load fields without setters.
-    @Getter
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;    //101
@@ -62,13 +63,16 @@ public class Ticket {
     @Column(name = "sla_cycle", nullable = false)
     private int slaCycle;   //1     //it will always start with 1
 
+    @Version
+    @Column(nullable = false)
+    private long version;
    // The no-argument constructor is needed so Hibernate/JPA can create an entity when it reads a database row. It uses reflection to instantiate the class, then fills in its fields.
     protected Ticket(){} //Public would work too; protected is commonly used to discourage application code from creating an empty, incomplete entity.
 
     //The parameterized constructor is for your application code to create a valid entity.
     public Ticket(String title, String description, Priority priority, UserAccount requester,Instant createdAt,Instant dueAt) {
-        this.title = title;
-        this.titleNormalized = title.trim().toLowerCase(java.util.Locale.ROOT);
+        this.title = title.trim();
+        this.titleNormalized = title.trim().toLowerCase(Locale.ROOT);
         this.description = description;
         this.priority = priority;
         this.status = TicketStatus.OPEN;
@@ -77,6 +81,19 @@ public class Ticket {
         this.updatedAt = createdAt;
         this.dueAt = dueAt;
         this.slaCycle = 1;
+    }
+
+    public void claim(UserAccount agent, Instant now){
+        this.assignee = agent;
+        this.status = TicketStatus.IN_PROGRESS;
+        this.updatedAt = now;
+    }
+
+    public void resolve(String note, Instant now){
+        this.status = TicketStatus.RESOLVED;
+        this.resolvedAt = now;
+        this.resolutionNote = note;
+        this.updatedAt = now;
     }
 
    /* public String getTitle() {

@@ -1,4 +1,4 @@
-package com.devlabs.servicedesk.ticket;
+package com.devlabs.servicedesk.ticket.service;
 
 import com.devlabs.servicedesk.ticket.dto.TicketRequestDTO;
 import com.devlabs.servicedesk.ticket.dto.TicketResponseDTO;
