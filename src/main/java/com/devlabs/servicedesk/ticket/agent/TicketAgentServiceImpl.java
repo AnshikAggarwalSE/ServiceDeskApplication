@@ -11,6 +11,7 @@ import com.devlabs.servicedesk.ticket.TicketRepository;
 import com.devlabs.servicedesk.ticket.agent.dto.ResolutionNoteRequestDTO;
 import com.devlabs.servicedesk.ticket.dto.TicketResponseDTO;
 import com.devlabs.servicedesk.ticket.enums.TicketStatus;
+import com.devlabs.servicedesk.ticket.mapper.TicketResponseMapper;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,15 +28,18 @@ public class TicketAgentServiceImpl implements TicketAgentService {
     private final TicketRepository ticketRepository;
     private final TicketEventRepository ticketEventRepository;
     private final UserAccountRepository userAccountRepository;
+    private final TicketResponseMapper ticketResponseMapper;
 
     public TicketAgentServiceImpl(
             TicketRepository ticketRepository,
             TicketEventRepository ticketEventRepository,
-            UserAccountRepository userAccountRepository
+            UserAccountRepository userAccountRepository,
+            TicketResponseMapper ticketResponseMapper
     ) {
         this.ticketRepository = ticketRepository;
         this.ticketEventRepository = ticketEventRepository;
         this.userAccountRepository = userAccountRepository;
+        this.ticketResponseMapper = ticketResponseMapper;
     }
 
 
@@ -54,7 +58,7 @@ public class TicketAgentServiceImpl implements TicketAgentService {
         List<TicketResponseDTO> ticketResponseDTOList = new ArrayList<>();
 
         for(Ticket ticket : tickets){
-            TicketResponseDTO response = toResponse(ticket);
+            TicketResponseDTO response = ticketResponseMapper.toResponse(ticket);
             ticketResponseDTOList.add(response);
         }
 
@@ -96,7 +100,7 @@ public class TicketAgentServiceImpl implements TicketAgentService {
                 now
         ));
 
-        return toResponse(savedTicket);
+        return ticketResponseMapper.toResponse(savedTicket);
     }
 
 
@@ -116,6 +120,18 @@ public class TicketAgentServiceImpl implements TicketAgentService {
         String note = request.note();
         Instant now = Instant.now();
 
+        if (!ticket.isSlaBreached() && now.isAfter(ticket.getDueAt())) {
+            ticket.markSlaBreached(now);
+            ticketEventRepository.save(new TicketEvent(
+                    ticket,
+                    null,
+                    EventType.SLA_BREACHED,
+                    ticket.getSlaCycle(),
+                    "SLA deadline passed before the ticket was resolved",
+                    now
+            ));
+        }
+
         ticket.resolve(note, now);
         Ticket savedTicket = ticketRepository.save(ticket);
 
@@ -128,7 +144,7 @@ public class TicketAgentServiceImpl implements TicketAgentService {
                 now
         ));
 
-        return toResponse(savedTicket);
+        return ticketResponseMapper.toResponse(savedTicket);
     }
 
     //==========================================================================
@@ -154,26 +170,4 @@ public class TicketAgentServiceImpl implements TicketAgentService {
                 ));
     }
 
-    /*
-      Converts the entity into the JSON response shape shared with employee APIs.
-    */
-    private TicketResponseDTO toResponse(Ticket ticket) {
-        return new TicketResponseDTO(
-                ticket.getId(),
-                ticket.getTitle(),
-                ticket.getDescription(),
-                ticket.getPriority(),
-                ticket.getStatus(),
-                ticket.getRequester().getId(),
-                ticket.getRequester().getDisplayName(),
-                ticket.getAssignee() == null ? null : ticket.getAssignee().getId(),
-                ticket.getAssignee() == null ? null : ticket.getAssignee().getDisplayName(),
-                ticket.getCreatedAt(),
-                ticket.getUpdatedAt(),
-                ticket.getDueAt(),
-                ticket.getResolvedAt(),
-                ticket.getResolutionNote(),
-                ticket.getSlaCycle()
-        );
-    }
 }

@@ -12,6 +12,7 @@ import com.devlabs.servicedesk.ticket.TicketRepository;
 import com.devlabs.servicedesk.ticket.dto.TicketRequestDTO;
 import com.devlabs.servicedesk.ticket.dto.TicketResponseDTO;
 import com.devlabs.servicedesk.ticket.enums.Priority;
+import com.devlabs.servicedesk.ticket.mapper.TicketResponseMapper;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,15 +28,18 @@ public class TicketServiceImpl implements TicketService {
     private final TicketRepository ticketRepository;
     private final TicketEventRepository eventRepository;
     private final UserAccountRepository userAccountRepository;
+    private final TicketResponseMapper ticketResponseMapper;
 
     public TicketServiceImpl(
             TicketRepository ticketRepository,
             TicketEventRepository eventRepository,
-            UserAccountRepository userAccountRepository
+            UserAccountRepository userAccountRepository,
+            TicketResponseMapper ticketResponseMapper
     ) {
         this.ticketRepository = ticketRepository;
         this.eventRepository = eventRepository;
         this.userAccountRepository = userAccountRepository;
+        this.ticketResponseMapper = ticketResponseMapper;
     }
 
     @Override
@@ -98,7 +102,7 @@ public class TicketServiceImpl implements TicketService {
         eventRepository.save(createdEvent);
 
         // 7. Convert the saved entity to the response shape returned by the API.
-        return toResponse(savedTicket);
+        return ticketResponseMapper.toResponse(savedTicket);
     }
 
 
@@ -113,7 +117,7 @@ public class TicketServiceImpl implements TicketService {
                         HttpStatus.NOT_FOUND, "Ticket not found"
                 ));
 
-        return toResponse(ticket);
+        return ticketResponseMapper.toResponse(ticket);
     }
 
     @Override
@@ -124,7 +128,7 @@ public class TicketServiceImpl implements TicketService {
         return ticketRepository
                 .findAllByRequester_UserNameOrderByCreatedAtDesc(username)
                 .stream()
-                .map(this::toResponse)
+                .map(ticketResponseMapper::toResponse)
                 .toList();
     }
 
@@ -153,23 +157,4 @@ public class TicketServiceImpl implements TicketService {
         };
     }
 
-    private TicketResponseDTO toResponse(Ticket ticket) {
-        return new TicketResponseDTO(
-                ticket.getId(),
-                ticket.getTitle(),
-                ticket.getDescription(),
-                ticket.getPriority(),
-                ticket.getStatus(),
-                ticket.getRequester().getId(),
-                ticket.getRequester().getDisplayName(),
-                ticket.getAssignee() == null ? null : ticket.getAssignee().getId(),
-                ticket.getAssignee() == null ? null : ticket.getAssignee().getDisplayName(),
-                ticket.getCreatedAt(),
-                ticket.getUpdatedAt(),
-                ticket.getDueAt(),
-                ticket.getResolvedAt(),
-                ticket.getResolutionNote(),
-                ticket.getSlaCycle()
-        );
-    }
 }

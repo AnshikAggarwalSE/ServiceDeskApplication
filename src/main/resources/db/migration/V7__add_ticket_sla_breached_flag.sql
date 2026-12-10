@@ -1,0 +1,2 @@
+ALTER TABLE tickets
+    ADD COLUMN sla_breached BOOLEAN NOT NULL DEFAULT FALSE;
