@@ -63,6 +63,9 @@ public class Ticket {
     @Column(name = "sla_cycle", nullable = false)
     private int slaCycle;   //1     //it will always start with 1
 
+    @Column(name = "sla_breached", nullable = false)
+    private boolean slaBreached;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -83,6 +86,9 @@ public class Ticket {
         this.slaCycle = 1;
     }
 
+    //==========================================================
+    //Agent Ticket LIFECYCLE
+    //==========================================================
     public void claim(UserAccount agent, Instant now){
         this.assignee = agent;
         this.status = TicketStatus.IN_PROGRESS;
@@ -93,6 +99,14 @@ public class Ticket {
         this.status = TicketStatus.RESOLVED;
         this.resolvedAt = now;
         this.resolutionNote = note;
+        this.updatedAt = now;
+    }
+
+    //===============================================================
+    //Manager Ticket Lifecycle
+    //===============================================================
+    public void markSlaBreached(Instant now) {
+        this.slaBreached = true;
         this.updatedAt = now;
     }
 
