@@ -24,7 +24,8 @@ public class TicketResponseMapper {
                 ticket.getResolvedAt(),
                 ticket.getResolutionNote(),
                 ticket.getSlaCycle(),
-                ticket.isSlaBreached()
+                ticket.isSlaBreached(),
+                ticket.isSlaBreachedInCurrentCycle()
         );
     }
 }

@@ -1,12 +1,12 @@
 package com.devlabs.servicedesk.ticket;
 
-import com.devlabs.servicedesk.ticket.dto.TicketResponseDTO;
 import com.devlabs.servicedesk.ticket.enums.Priority;
 import com.devlabs.servicedesk.ticket.enums.TicketStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,10 +21,21 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     List<Ticket> findAllByRequester_UserNameOrderByCreatedAtDesc(String username);
 
-    List<Ticket> findAllByStatusAndAssigneeIsNullOrderByCreatedAtDesc(TicketStatus ticketStatus);
+    List<Ticket> findAllByStatusInAndAssigneeIsNullOrderByCreatedAtDesc(List<TicketStatus> statuses);
 
-    List<Ticket> findAllBySlaBreachedFalseAndDueAtBeforeAndStatusInOrderByDueAtAsc(
-            Instant now,
-            Collection<TicketStatus> activeStatuses
+    List<Ticket> findAllByAssignee_UserNameOrderByUpdatedAtDesc(String username);
+
+    boolean existsByIdAndAssignee_UserName(Long id, String username);
+
+    @Query("""
+            select ticket from Ticket ticket
+            where ticket.dueAt < :now
+              and ticket.status in :activeStatuses
+              and (ticket.slaBreachCycle is null or ticket.slaBreachCycle <> ticket.slaCycle)
+            order by ticket.dueAt asc
+            """)
+    List<Ticket> findOverdueTicketsNotBreachedInCurrentCycle(
+            @Param("now") Instant now,
+            @Param("activeStatuses") List<TicketStatus> activeStatuses
     );
 }

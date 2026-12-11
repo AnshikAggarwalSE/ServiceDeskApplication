@@ -9,6 +9,7 @@ import com.devlabs.servicedesk.identity.UserAccountRepository;
 import com.devlabs.servicedesk.ticket.Ticket;
 import com.devlabs.servicedesk.ticket.TicketRepository;
 import com.devlabs.servicedesk.ticket.agent.dto.ResolutionNoteRequestDTO;
+import com.devlabs.servicedesk.ticket.agent.dto.TicketEventResponseDTO;
 import com.devlabs.servicedesk.ticket.dto.TicketResponseDTO;
 import com.devlabs.servicedesk.ticket.enums.TicketStatus;
 import com.devlabs.servicedesk.ticket.mapper.TicketResponseMapper;
@@ -49,15 +50,21 @@ public class TicketAgentServiceImpl implements TicketAgentService {
 
         //Checks that this username belongs to AGENT
         validateUserAgent(username);
+        Instant now = Instant.now();
 
         //Fetch OPEN UNCLAIMED UNASSIGNED tickets with no assignee id--->agent
         List<Ticket> tickets = ticketRepository
-                .findAllByStatusAndAssigneeIsNullOrderByCreatedAtDesc(TicketStatus.OPEN);
+                .findAllByStatusInAndAssigneeIsNullOrderByCreatedAtDesc(
+                        List.of(TicketStatus.OPEN, TicketStatus.REOPENED)
+                );
 
         //Convert each ticket entity to DTO returned by API
         List<TicketResponseDTO> ticketResponseDTOList = new ArrayList<>();
 
         for(Ticket ticket : tickets){
+            if (isSlaBreachedOrOverdue(ticket, now)) {
+                continue;
+            }
             TicketResponseDTO response = ticketResponseMapper.toResponse(ticket);
             ticketResponseDTOList.add(response);
         }
@@ -73,20 +80,87 @@ public class TicketAgentServiceImpl implements TicketAgentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<TicketResponseDTO> getMyTickets(String username) {
+        validateUserAgent(username);
+
+        return ticketRepository.findAllByAssignee_UserNameOrderByUpdatedAtDesc(username)
+                .stream()
+                .map(ticketResponseMapper::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TicketResponseDTO> getMyClaimedTickets(String username) {
+        validateUserAgent(username);
+        Instant now = Instant.now();
+
+        return ticketRepository.findAllByAssignee_UserNameOrderByUpdatedAtDesc(username)
+                .stream()
+                .filter(ticket -> ticket.getStatus() == TicketStatus.IN_PROGRESS
+                        || ticket.getStatus() == TicketStatus.REOPENED)
+                .filter(ticket -> !isSlaBreachedOrOverdue(ticket, now))
+                .map(ticketResponseMapper::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TicketResponseDTO> getMyResolvedTickets(String username) {
+        validateUserAgent(username);
+
+        return ticketRepository.findAllByAssignee_UserNameOrderByUpdatedAtDesc(username)
+                .stream()
+                .filter(ticket -> ticket.getStatus() == TicketStatus.RESOLVED)
+                .map(ticketResponseMapper::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TicketEventResponseDTO> getTicketHistory(Long ticketId, String username) {
+        validateUserAgent(username);
+        if (!ticketRepository.existsByIdAndAssignee_UserName(ticketId, username)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Ticket not found or is not assigned to this agent"
+            );
+        }
+        return ticketEventRepository.findAllByTicket_IdOrderByOccurredAtAsc(ticketId)
+                .stream()
+                .map(event -> new TicketEventResponseDTO(
+                        event.getEventType(),
+                        event.getSlaCycle(),
+                        event.getActor() == null ? "System" : event.getActor().getDisplayName(),
+                        event.getMessage(),
+                        event.getOccurredAt()
+                ))
+                .toList();
+    }
+
+    @Override
     @Transactional
     public TicketResponseDTO claimTicket(Long ticketId, String username) {
 
         UserAccount agent = validateUserAgent(username);
         Ticket ticket= findTicket(ticketId);
+        Instant now = Instant.now();
 
         //Ticket may already be claimed by someone else or NOT OPEN cant be claimed
-        if(ticket.getStatus() != TicketStatus.OPEN || ticket.getAssignee() != null){
+        if((ticket.getStatus() != TicketStatus.OPEN && ticket.getStatus() != TicketStatus.REOPENED)
+                || ticket.getAssignee() != null){
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "This ticket is no longer available to claim"
             );
         }
-        Instant now = Instant.now();
+        if (isSlaBreachedOrOverdue(ticket, now)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This ticket breached its SLA and must be reopened by its requester or a manager before an agent can claim it"
+            );
+        }
 
         ticket.claim(agent, now);
         Ticket savedTicket = ticketRepository.save(ticket);
@@ -110,27 +184,20 @@ public class TicketAgentServiceImpl implements TicketAgentService {
         UserAccount agent = validateUserAgent(username);
         Ticket ticket = findTicket(ticketId);
 
-        if (ticket.getStatus() != TicketStatus.IN_PROGRESS) {
+        boolean assignedToAgent = ticket.getAssignee() != null
+                && ticket.getAssignee().getId().equals(agent.getId());
+        Instant now = Instant.now();
+        if (!assignedToAgent
+                || (ticket.getStatus() != TicketStatus.IN_PROGRESS
+                && ticket.getStatus() != TicketStatus.REOPENED)
+                || isSlaBreachedOrOverdue(ticket, now)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Only an in-progress ticket can be resolved"
+                    "Only your assigned ticket in an unbreached SLA cycle can be resolved"
             );
         }
 
         String note = request.note();
-        Instant now = Instant.now();
-
-        if (!ticket.isSlaBreached() && now.isAfter(ticket.getDueAt())) {
-            ticket.markSlaBreached(now);
-            ticketEventRepository.save(new TicketEvent(
-                    ticket,
-                    null,
-                    EventType.SLA_BREACHED,
-                    ticket.getSlaCycle(),
-                    "SLA deadline passed before the ticket was resolved",
-                    now
-            ));
-        }
 
         ticket.resolve(note, now);
         Ticket savedTicket = ticketRepository.save(ticket);
@@ -168,6 +235,14 @@ public class TicketAgentServiceImpl implements TicketAgentService {
                         HttpStatus.NOT_FOUND,
                         "Ticket not found"
                 ));
+    }
+
+    private boolean isSlaBreachedOrOverdue(Ticket ticket, Instant now) {
+        boolean active = ticket.getStatus() == TicketStatus.OPEN
+                || ticket.getStatus() == TicketStatus.IN_PROGRESS
+                || ticket.getStatus() == TicketStatus.REOPENED;
+        return ticket.isSlaBreachedInCurrentCycle()
+                || (active && !now.isBefore(ticket.getDueAt()));
     }
 
 }

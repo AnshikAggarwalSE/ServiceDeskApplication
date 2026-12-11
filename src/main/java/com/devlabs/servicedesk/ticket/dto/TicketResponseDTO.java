@@ -21,6 +21,7 @@ public record TicketResponseDTO(
         Instant resolvedAt,
         String resolutionNote,
         int slaCycle,
-        boolean slaBreached
+        boolean slaBreached,
+        boolean slaBreachedInCurrentCycle
 ) {
 }
