@@ -1,8 +1,11 @@
 package com.devlabs.servicedesk.ticket.manager;
 
 import com.devlabs.servicedesk.ticket.dto.TicketResponseDTO;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,15 +23,23 @@ public class ManagerTicketController {
 
     @GetMapping
     public List<TicketResponseDTO> getAllTickets(
-            @RequestHeader("demo-username") String username
+            @AuthenticationPrincipal Jwt jwt
     ) {
-        return managerTicketService.getAllTickets(username);
+        return managerTicketService.getAllTickets(jwt.getSubject());
     }
 
     @GetMapping("/sla-breached")
     public List<TicketResponseDTO> getSlaBreachedTickets(
-            @RequestHeader("demo-username") String username
+            @AuthenticationPrincipal Jwt jwt
     ) {
-        return managerTicketService.getSlaBreachedTickets(username);
+        return managerTicketService.getSlaBreachedTickets(jwt.getSubject());
+    }
+
+    @PatchMapping("/{ticketId}/reopen")
+    public TicketResponseDTO reopenBreachedTicket(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long ticketId
+    ) {
+        return managerTicketService.reopenBreachedTicket(ticketId, jwt.getSubject());
     }
 }

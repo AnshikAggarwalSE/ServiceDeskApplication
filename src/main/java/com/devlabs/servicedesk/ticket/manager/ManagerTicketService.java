@@ -9,4 +9,6 @@ public interface ManagerTicketService {
     List<TicketResponseDTO> getAllTickets(String username);
 
     List<TicketResponseDTO> getSlaBreachedTickets(String username);
+
+    TicketResponseDTO reopenBreachedTicket(Long ticketId, String username);
 }

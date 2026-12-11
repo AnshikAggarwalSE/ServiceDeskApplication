@@ -3,11 +3,13 @@ package com.devlabs.servicedesk.history;
 import com.devlabs.servicedesk.identity.UserAccount;
 import com.devlabs.servicedesk.ticket.Ticket;
 import jakarta.persistence.*;
+import lombok.Getter;
 
 import java.time.Instant;
 
 @Entity
 @Table(name = "ticket_events")
+@Getter
 public class TicketEvent {
 
     @Id

@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 
 import java.time.Instant;
+import java.time.Duration;
 import java.util.Locale;
 
 @Getter
@@ -66,6 +67,9 @@ public class Ticket {
     @Column(name = "sla_breached", nullable = false)
     private boolean slaBreached;
 
+    @Column(name = "sla_breach_cycle")
+    private Integer slaBreachCycle;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -107,7 +111,22 @@ public class Ticket {
     //===============================================================
     public void markSlaBreached(Instant now) {
         this.slaBreached = true;
+        this.slaBreachCycle = this.slaCycle;
         this.updatedAt = now;
+    }
+
+    public void reopen(Instant now, Duration slaDuration) {
+        this.slaCycle++;
+        this.status = TicketStatus.REOPENED;
+        this.assignee = null;
+        this.dueAt = now.plus(slaDuration);
+        this.resolvedAt = null;
+        this.resolutionNote = null;
+        this.updatedAt = now;
+    }
+
+    public boolean isSlaBreachedInCurrentCycle() {
+        return slaBreachCycle != null && slaBreachCycle == slaCycle;
     }
 
    /* public String getTitle() {

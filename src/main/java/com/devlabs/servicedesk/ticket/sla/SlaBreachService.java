@@ -38,10 +38,7 @@ public class SlaBreachService {
     public void recordOverdueTickets() {
         Instant now = Instant.now();
         List<Ticket> overdueTickets =
-                ticketRepository.findAllBySlaBreachedFalseAndDueAtBeforeAndStatusInOrderByDueAtAsc(
-                        now,
-                        ACTIVE_STATUSES
-                );
+                ticketRepository.findOverdueTicketsNotBreachedInCurrentCycle(now, ACTIVE_STATUSES);
 
         for (Ticket ticket : overdueTickets) {
             ticket.markSlaBreached(now);

@@ -12,4 +12,6 @@ public interface TicketService {
     TicketResponseDTO getTicket(Long ticketId, String username);
 
     List<TicketResponseDTO> getAllTickets(String username);
+
+    TicketResponseDTO reopenTicket(Long ticketId, String username);
 }

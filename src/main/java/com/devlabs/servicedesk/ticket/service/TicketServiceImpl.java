@@ -11,14 +11,14 @@ import com.devlabs.servicedesk.ticket.Ticket;
 import com.devlabs.servicedesk.ticket.TicketRepository;
 import com.devlabs.servicedesk.ticket.dto.TicketRequestDTO;
 import com.devlabs.servicedesk.ticket.dto.TicketResponseDTO;
-import com.devlabs.servicedesk.ticket.enums.Priority;
 import com.devlabs.servicedesk.ticket.mapper.TicketResponseMapper;
+import com.devlabs.servicedesk.ticket.enums.TicketStatus;
+import com.devlabs.servicedesk.ticket.sla.SlaPolicy;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -29,17 +29,20 @@ public class TicketServiceImpl implements TicketService {
     private final TicketEventRepository eventRepository;
     private final UserAccountRepository userAccountRepository;
     private final TicketResponseMapper ticketResponseMapper;
+    private final SlaPolicy slaPolicy;
 
     public TicketServiceImpl(
             TicketRepository ticketRepository,
             TicketEventRepository eventRepository,
             UserAccountRepository userAccountRepository,
-            TicketResponseMapper ticketResponseMapper
+            TicketResponseMapper ticketResponseMapper,
+            SlaPolicy slaPolicy
     ) {
         this.ticketRepository = ticketRepository;
         this.eventRepository = eventRepository;
         this.userAccountRepository = userAccountRepository;
         this.ticketResponseMapper = ticketResponseMapper;
+        this.slaPolicy = slaPolicy;
     }
 
     @Override
@@ -72,7 +75,7 @@ public class TicketServiceImpl implements TicketService {
         Instant now = Instant.now();
 
         // 3. Calculate the SLA deadline from the requested priority.
-        Instant dueAt = now.plus(slaDuration(ticketRequestDTO.priority()));
+        Instant dueAt = now.plus(slaPolicy.durationFor(ticketRequestDTO.priority()));
 
         // 4. Build a new Ticket entity.
         // The entity constructor sets its initial status to OPEN and SLA cycle to 1.
@@ -132,6 +135,62 @@ public class TicketServiceImpl implements TicketService {
                 .toList();
     }
 
+    @Override
+    @Transactional
+    public TicketResponseDTO reopenTicket(Long ticketId, String username) {
+        UserAccount employee = findEmployee(username);
+        Ticket ticket = ticketRepository.findByIdAndRequester_UserName(ticketId, username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Ticket not found"
+                ));
+
+        Instant now = Instant.now();
+        boolean active = ticket.getStatus() == TicketStatus.OPEN
+                || ticket.getStatus() == TicketStatus.IN_PROGRESS
+                || ticket.getStatus() == TicketStatus.REOPENED;
+        boolean resolvedAfterDeadline = ticket.getStatus() == TicketStatus.RESOLVED
+                && ticket.getResolvedAt() != null
+                && ticket.getResolvedAt().isAfter(ticket.getDueAt());
+        if (!ticket.isSlaBreachedInCurrentCycle()
+                && ((active && !now.isBefore(ticket.getDueAt())) || resolvedAfterDeadline)) {
+            ticket.markSlaBreached(now);
+            eventRepository.save(new TicketEvent(
+                    ticket,
+                    null,
+                    EventType.SLA_BREACHED,
+                    ticket.getSlaCycle(),
+                    "SLA deadline passed before the ticket was reopened",
+                    now
+            ));
+        }
+
+        if (ticket.getStatus() == TicketStatus.CLOSED
+                || (ticket.getStatus() != TicketStatus.RESOLVED
+                && !ticket.isSlaBreachedInCurrentCycle())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only a resolved ticket or a ticket breached in its current SLA cycle can be reopened"
+            );
+        }
+
+        boolean breachedInCurrentCycle = ticket.isSlaBreachedInCurrentCycle();
+        ticket.reopen(now, slaPolicy.durationFor(ticket.getPriority()));
+        Ticket savedTicket = ticketRepository.save(ticket);
+        eventRepository.save(new TicketEvent(
+                savedTicket,
+                employee,
+                EventType.REOPENED,
+                savedTicket.getSlaCycle(),
+                breachedInCurrentCycle
+                        ? "Employee reopened the ticket after an SLA breach"
+                        : "Ticket reopened by employee",
+                now
+        ));
+
+        return ticketResponseMapper.toResponse(savedTicket);
+    }
+
     //----------APART FROM CRUD METHODS____HELPER FUNCTIONS-------------------
     /**
      * Finds the employee account identified by the demo username header.
@@ -147,14 +206,6 @@ public class TicketServiceImpl implements TicketService {
 
         // Return the database-loaded account so the ticket can reference it.
         return user;
-    }
-
-    private Duration slaDuration(Priority priority) {
-        return switch (priority) {
-            case HIGH -> Duration.ofHours(2);
-            case MEDIUM -> Duration.ofHours(8);
-            case LOW -> Duration.ofHours(24);
-        };
     }
 
 }
